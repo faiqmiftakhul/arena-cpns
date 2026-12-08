@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Token warna mengikuti SIDAK (lihat PRD bagian Desain dan UI). */
+@theme inline {
+  --color-brand: #0e7490;
+  --color-brand-hover: #155e75;
+  --color-brand-tint: #e0f2f7;
+  --color-bg: #f6f8fa;
+  --color-card: #ffffff;
+  --color-ink: #1e293b;
+  --color-grey: #475569;
+  --color-slate: #64748b;
+  --color-line: #e2e8f0;
+  --color-line-soft: #edf2f7;
+  --color-hover: #f1f5f9;
+  --color-green: #148f63;
+  --color-greens: #ecfdf5;
+  --color-diamati: #a16207;
+  --color-diamati-bg: #fef9c3;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-danger-line: #fecaca;
+  --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Consolas, monospace;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 20px -8px rgba(15, 23, 42, 0.18);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kelas komponen dibuat sebagai @utility agar bisa dipakai ulang lewat @apply di Tailwind 4. */
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-hover;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-card text-ink hover:bg-hover;
+}
+@utility btn-danger {
+  @apply btn bg-danger text-white hover:brightness-95;
+}
+@utility card {
+  @apply rounded-lg border border-line bg-card shadow-sm;
+}
+@utility input {
+  @apply min-h-11 w-full rounded-md border border-line bg-card px-3 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
+}
+@utility label {
+  @apply mb-1 block text-sm font-medium text-grey;
+}
+@utility chip {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}

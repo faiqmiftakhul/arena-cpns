@@ -1,0 +1,9 @@
+node_modules
+.next
+.localdb
+data
+.env*
+!.env.example
+*.pdf
+vps-config.txt
+*.tsbuildinfo
