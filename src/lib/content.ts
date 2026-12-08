@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SKD_RULES, SUBTESTS, SUBTOPICS } from "./skd";
+import { firstNumbers, rulesFor, SUBTESTS, SUBTOPICS } from "./skd";
 
 const LABELS = ["A", "B", "C", "D", "E"] as const;
 
@@ -27,7 +27,9 @@ export const packageFileSchema = z.object({
   package: z.object({
     slug: z.string().regex(/^[a-z0-9-]+$/),
     title: z.string().min(1),
-    durationMin: z.number().int().positive().default(SKD_RULES.durationMin),
+    type: z.enum(["SKD", "MINI"]).default("SKD"),
+    free: z.boolean().default(false),
+    durationMin: z.number().int().positive(),
   }),
   questions: z.array(questionSchema),
 });
@@ -35,7 +37,7 @@ export const packageFileSchema = z.object({
 export type QuestionInput = z.infer<typeof questionSchema>;
 export type PackageFile = z.infer<typeof packageFileSchema>;
 
-/** Validasi aturan SKD. Mengembalikan daftar kesalahan (kosong berarti valid). */
+/** Validasi aturan paket (SKD 110 soal atau mini 30 soal). Mengembalikan daftar kesalahan (kosong berarti valid). */
 export function validatePackage(data: unknown): { ok: true; pkg: PackageFile } | { ok: false; errors: string[] } {
   const parsed = packageFileSchema.safeParse(data);
   if (!parsed.success) {
@@ -47,20 +49,22 @@ export function validatePackage(data: unknown): { ok: true; pkg: PackageFile } |
   const pkg = parsed.data;
   const errors: string[] = [];
   const qs = [...pkg.questions].sort((a, b) => a.number - b.number);
+  const rules = rulesFor(pkg.package.type);
+  const first = firstNumbers(rules);
 
-  if (qs.length !== SKD_RULES.totalQuestions) {
-    errors.push(`Jumlah soal ${qs.length}, seharusnya ${SKD_RULES.totalQuestions}.`);
+  if (qs.length !== rules.totalQuestions) {
+    errors.push(`Jumlah soal ${qs.length}, seharusnya ${rules.totalQuestions}.`);
   }
   for (const st of SUBTESTS) {
     const n = qs.filter((q) => q.subtest === st).length;
-    if (n !== SKD_RULES.subtests[st].count) {
-      errors.push(`Jumlah soal ${st} ${n}, seharusnya ${SKD_RULES.subtests[st].count}.`);
+    if (n !== rules.subtests[st].count) {
+      errors.push(`Jumlah soal ${st} ${n}, seharusnya ${rules.subtests[st].count}.`);
     }
   }
   qs.forEach((q, i) => {
     const tag = `Soal ${q.number}`;
     if (q.number !== i + 1) errors.push(`${tag}: nomor tidak berurutan (diharapkan ${i + 1}).`);
-    const expected: (typeof SUBTESTS)[number] = i < 30 ? "TWK" : i < 65 ? "TIU" : "TKP";
+    const expected = q.number >= first.TKP ? "TKP" : q.number >= first.TIU ? "TIU" : "TWK";
     if (q.subtest !== expected) errors.push(`${tag}: materi ${q.subtest}, seharusnya ${expected}.`);
     const sub = SUBTOPICS[q.subtopic];
     if (!sub) errors.push(`${tag}: sub-materi "${q.subtopic}" tidak dikenal.`);

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
-import { requireApproved } from "@/lib/access";
+import { accessState, canAccessPackage, requireUsable } from "@/lib/access";
 import { getAttemptForUser, getResult } from "@/lib/exam";
-import { SKD_RULES, SPECIAL_THRESHOLDS, SUBTESTS, SUBTOPICS } from "@/lib/skd";
+import { rulesFor, SPECIAL_THRESHOLDS, SUBTESTS, SUBTOPICS } from "@/lib/skd";
 import { Review } from "./Review";
 
 export const metadata: Metadata = { title: "Hasil try out" };
@@ -13,7 +13,7 @@ const fmtDate = (d: Date) =>
   d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) + " WIB";
 
 export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
-  const user = await requireApproved();
+  const user = await requireUsable();
   const { id } = await params;
   const data = await getResult(id, user.id);
   if (!data) {
@@ -22,6 +22,10 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
     notFound();
   }
   const { attempt, pkg, questions } = data;
+  if (!canAccessPackage(user, pkg)) redirect("/menunggu");
+  const rules = rulesFor(pkg.type);
+  const isMini = pkg.type === "MINI";
+  const hasFullAccess = accessState(user) === "approved";
   const scores = { TWK: attempt.scoreTwk ?? 0, TIU: attempt.scoreTiu ?? 0, TKP: attempt.scoreTkp ?? 0 };
   const total = attempt.total ?? 0;
 
@@ -39,12 +43,14 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
     };
   });
 
-  const subtopics = Object.entries(SUBTOPICS).map(([key, meta]) => {
-    const qs = questions.filter((q) => q.subtopic === key);
-    const got = qs.reduce((s, q) => s + q.points, 0);
-    const max = qs.length * 5;
-    return { key, ...meta, got, max, pct: max ? Math.round((got / max) * 100) : 0 };
-  });
+  const subtopics = Object.entries(SUBTOPICS)
+    .map(([key, meta]) => {
+      const qs = questions.filter((q) => q.subtopic === key);
+      const got = qs.reduce((s, q) => s + q.points, 0);
+      const max = qs.length * 5;
+      return { key, ...meta, got, max, pct: max ? Math.round((got / max) * 100) : 0 };
+    })
+    .filter((t) => t.max > 0);
 
   const durationMin = attempt.submittedAt
     ? Math.round((attempt.submittedAt.getTime() - attempt.startedAt.getTime()) / 60_000)
@@ -68,22 +74,44 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
           </p>
           <p className="tabular mt-1 font-mono text-4xl font-semibold">
             {total}
-            <span className="text-lg text-slate"> / {SKD_RULES.maxTotal}</span>
+            <span className="text-lg text-slate"> / {rules.maxTotal}</span>
           </p>
           {!attempt.passed && (
             <ul className="mt-2 text-sm text-ink">
-              {SUBTESTS.filter((st) => scores[st] < SKD_RULES.subtests[st].threshold).map((st) => (
+              {SUBTESTS.filter((st) => scores[st] < rules.subtests[st].threshold).map((st) => (
                 <li key={st}>
-                  {st} kurang {SKD_RULES.subtests[st].threshold - scores[st]} poin dari ambang {SKD_RULES.subtests[st].threshold}.
+                  {st} kurang {rules.subtests[st].threshold - scores[st]} poin dari ambang{" "}
+                  {rules.subtests[st].threshold}.
                 </li>
               ))}
             </ul>
           )}
+          {isMini && (
+            <p className="mt-2 text-xs text-slate">
+              Ambang batas mini try out disesuaikan secara proporsional dari ketentuan SKD, jadi hasil ini hanya
+              perkiraan.
+            </p>
+          )}
         </section>
+
+        {isMini && !hasFullAccess && (
+          <section className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand/30 bg-brand-tint p-5">
+            <div className="max-w-xl">
+              <h2 className="font-semibold text-brand">Siap mencoba SKD lengkap?</h2>
+              <p className="mt-1 text-sm text-ink">
+                110 soal, 100 menit, ambang batas resmi KepmenPANRB 674/2026, plus pembahasan setiap soal seperti di
+                atas.
+              </p>
+            </div>
+            <Link href="/menunggu" className="btn-primary">
+              Aktifkan akses penuh
+            </Link>
+          </section>
+        )}
 
         <section className="mt-4 grid gap-3 sm:grid-cols-3">
           {stats.map((s) => {
-            const r = SKD_RULES.subtests[s.st];
+            const r = rules.subtests[s.st];
             const ok = scores[s.st] >= r.threshold;
             return (
               <div key={s.st} className="card p-4">
@@ -135,18 +163,20 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
 
         <Review questions={questions} slug={pkg.slug} />
 
-        <section className="mt-4 rounded-lg border border-line bg-card p-4 text-sm text-grey">
-          <h2 className="font-semibold text-ink">Catatan ambang batas kebutuhan khusus</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {SPECIAL_THRESHOLDS.map((t) => (
-              <li key={t.label}>
-                {t.label}: total SKD minimal {t.total} dan TIU minimal {t.tiu}
-                {total >= t.total && scores.TIU >= t.tiu ? " (terpenuhi)" : ""}.
-              </li>
-            ))}
-            <li>Olahragawan berprestasi: nilai terendah pelamar pada formasi tersebut.</li>
-          </ul>
-        </section>
+        {!isMini && (
+          <section className="mt-4 rounded-lg border border-line bg-card p-4 text-sm text-grey">
+            <h2 className="font-semibold text-ink">Catatan ambang batas kebutuhan khusus</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {SPECIAL_THRESHOLDS.map((t) => (
+                <li key={t.label}>
+                  {t.label}: total SKD minimal {t.total} dan TIU minimal {t.tiu}
+                  {total >= t.total && scores.TIU >= t.tiu ? " (terpenuhi)" : ""}.
+                </li>
+              ))}
+              <li>Olahragawan berprestasi: nilai terendah pelamar pada formasi tersebut.</li>
+            </ul>
+          </section>
+        )}
 
         <div className="mt-6 flex flex-wrap gap-2">
           <Link href={`/paket/${pkg.slug}`} className="btn-primary">

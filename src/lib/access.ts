@@ -18,6 +18,12 @@ export function accessState(user: User): AccessState {
   return "approved";
 }
 
+/** Paket gratis: semua akun yang tidak diblokir. Paket berbayar: hanya akses aktif. */
+export function canAccessPackage(user: User, pkg: { free: boolean }) {
+  const state = accessState(user);
+  return pkg.free ? state !== "blocked" : state === "approved";
+}
+
 export function isAdmin(user: User) {
   return user.role === "admin" || isAdminEmail(user.email);
 }
@@ -35,6 +41,14 @@ export async function requireApproved(): Promise<User> {
   const user = await getViewer();
   if (!user) redirect("/?masuk=1");
   if (accessState(user) !== "approved") redirect("/menunggu");
+  return user;
+}
+
+/** Untuk halaman: wajib login dan tidak diblokir (akses ke paket diperiksa per paket). */
+export async function requireUsable(): Promise<User> {
+  const user = await getViewer();
+  if (!user) redirect("/?masuk=1");
+  if (accessState(user) === "blocked") redirect("/menunggu");
   return user;
 }
 
@@ -62,6 +76,19 @@ export async function apiApproved(): Promise<ApiResult> {
   }
   return { user };
 }
+
+/** Untuk API: wajib login dan tidak diblokir. Akses ke paket diperiksa terpisah dengan canAccessPackage. */
+export async function apiUsable(): Promise<ApiResult> {
+  const user = await getViewer();
+  if (!user) return { error: NextResponse.json({ error: "Belum masuk" }, { status: 401 }) };
+  if (accessState(user) === "blocked") {
+    return { error: NextResponse.json({ error: "Akses akun ini diblokir" }, { status: 403 }) };
+  }
+  return { user };
+}
+
+export const noPackageAccess = () =>
+  NextResponse.json({ error: "Paket ini membutuhkan akses berbayar yang aktif" }, { status: 403 });
 
 export async function apiLogin(): Promise<ApiResult> {
   const user = await getViewer();

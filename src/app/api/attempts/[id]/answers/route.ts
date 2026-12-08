@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { apiApproved } from "@/lib/access";
-import { saveAnswers } from "@/lib/exam";
+import { apiUsable, canAccessPackage, noPackageAccess } from "@/lib/access";
+import { getAttemptWithPackage, saveAnswers } from "@/lib/exam";
 
 const body = z.object({
   answers: z
@@ -16,9 +16,12 @@ const body = z.object({
 });
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { user, error } = await apiApproved();
+  const { user, error } = await apiUsable();
   if (error) return error;
   const { id } = await params;
+  const found = await getAttemptWithPackage(id, user.id);
+  if (!found) return NextResponse.json({ error: "Sesi tidak ditemukan" }, { status: 404 });
+  if (!canAccessPackage(user, found.pkg)) return noPackageAccess();
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Permintaan tidak valid" }, { status: 400 });
   const res = await saveAnswers(id, user.id, parsed.data.answers);

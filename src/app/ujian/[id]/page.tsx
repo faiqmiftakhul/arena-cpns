@@ -1,26 +1,25 @@
-import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { db, schema } from "@/db";
-import { requireApproved } from "@/lib/access";
-import { finalizeAttempt, getAttemptForUser, getExamQuestions, getSavedAnswers } from "@/lib/exam";
+import { canAccessPackage, requireUsable } from "@/lib/access";
+import { finalizeAttempt, getAttemptWithPackage, getExamQuestions, getSavedAnswers } from "@/lib/exam";
 import { nowMs } from "@/lib/time";
 import { ExamClient } from "./ExamClient";
 
 export const metadata: Metadata = { title: "Ruang ujian" };
 
 export default async function ExamPage({ params }: PageProps<"/ujian/[id]">) {
-  const user = await requireApproved();
+  const user = await requireUsable();
   const { id } = await params;
-  const attempt = await getAttemptForUser(id, user.id);
-  if (!attempt) notFound();
+  const found = await getAttemptWithPackage(id, user.id);
+  if (!found) notFound();
+  const { attempt, pkg } = found;
+  if (!canAccessPackage(user, pkg)) redirect("/menunggu");
   if (attempt.status !== "in_progress") redirect(`/hasil/${attempt.id}`);
   if (attempt.deadlineAt.getTime() + 5_000 < nowMs()) {
     await finalizeAttempt(attempt.id, "expired");
     redirect(`/hasil/${attempt.id}`);
   }
 
-  const [pkg] = await db.select().from(schema.packages).where(eq(schema.packages.id, attempt.packageId));
   const [questions, saved] = await Promise.all([getExamQuestions(attempt.packageId), getSavedAnswers(attempt.id)]);
 
   return (

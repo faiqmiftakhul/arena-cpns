@@ -80,7 +80,8 @@ export const packages = pgTable("packages", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
-  type: text("type").notNull().default("SKD"),
+  type: text("type").notNull().default("SKD"), // SKD | MINI
+  free: boolean("free").notNull().default(false), // true: bisa dikerjakan semua akun yang tidak diblokir
   durationMin: integer("duration_min").notNull().default(100),
   status: text("status").notNull().default("draft"), // draft | published
   version: integer("version").notNull().default(1),

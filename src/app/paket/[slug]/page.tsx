@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
-import { requireApproved } from "@/lib/access";
+import { canAccessPackage, requireUsable } from "@/lib/access";
 import { getActiveAttempt, getPublishedPackage } from "@/lib/exam";
-import { SKD_RULES, SUBTESTS } from "@/lib/skd";
+import { firstNumbers, rulesFor, SUBTESTS } from "@/lib/skd";
 import { StartExam } from "./StartExam";
 
 export default async function PackagePage({ params }: PageProps<"/paket/[slug]">) {
-  const user = await requireApproved();
+  const user = await requireUsable();
   const { slug } = await params;
   const pkg = await getPublishedPackage(slug);
   if (!pkg) notFound();
+  if (!canAccessPackage(user, pkg)) redirect("/menunggu");
+  const rules = rulesFor(pkg.type);
+  const first = firstNumbers(rules);
   const active = await getActiveAttempt(user.id, pkg.id);
 
   return (
@@ -22,7 +25,8 @@ export default async function PackagePage({ params }: PageProps<"/paket/[slug]">
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{pkg.title}</h1>
         <p className="mt-1 text-grey">
-          {SKD_RULES.totalQuestions} soal dalam satu sesi, {pkg.durationMin} menit.
+          {rules.totalQuestions} soal dalam satu sesi, {pkg.durationMin} menit.
+          {pkg.free && " Gratis, boleh diulang kapan saja."}
         </p>
 
         <section className="card mt-6 overflow-x-auto">
@@ -37,9 +41,9 @@ export default async function PackagePage({ params }: PageProps<"/paket/[slug]">
               </tr>
             </thead>
             <tbody className="tabular">
-              {SUBTESTS.map((st, i) => {
-                const r = SKD_RULES.subtests[st];
-                const from = [1, 31, 66][i];
+              {SUBTESTS.map((st) => {
+                const r = rules.subtests[st];
+                const from = first[st];
                 return (
                   <tr key={st} className="border-t border-line">
                     <td className="px-4 py-3">
@@ -62,6 +66,8 @@ export default async function PackagePage({ params }: PageProps<"/paket/[slug]">
         </section>
         <p className="mt-2 text-xs text-slate">
           Lulus ambang batas bila ketiga materi memenuhi nilai minimalnya. Sumber: KepmenPANRB Nomor 674 Tahun 2026.
+          {pkg.type === "MINI" &&
+            " Untuk mini try out, ambang batas disesuaikan secara proporsional dengan jumlah soal, jadi hanya perkiraan."}
         </p>
 
         <section className="card mt-6 p-5">

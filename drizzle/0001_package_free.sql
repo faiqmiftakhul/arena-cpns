@@ -1,0 +1,1 @@
+ALTER TABLE "packages" ADD COLUMN "free" boolean DEFAULT false NOT NULL;

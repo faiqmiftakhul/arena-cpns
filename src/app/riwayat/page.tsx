@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
-import { requireApproved } from "@/lib/access";
+import { requireUsable } from "@/lib/access";
 import { listAttempts } from "@/lib/exam";
 
 export const metadata: Metadata = { title: "Riwayat" };
 
 export default async function HistoryPage() {
-  const user = await requireApproved();
+  const user = await requireUsable();
   const rows = await listAttempts(user.id);
 
   return (

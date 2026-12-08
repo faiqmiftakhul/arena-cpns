@@ -37,6 +37,8 @@ export async function importPackage(data: unknown, opts: { publish?: boolean } =
         .update(schema.packages)
         .set({
           title: pkg.package.title,
+          type: pkg.package.type,
+          free: pkg.package.free,
           durationMin: pkg.package.durationMin,
           version: existing.version + 1,
           status: opts.publish ? "published" : existing.status,
@@ -50,6 +52,8 @@ export async function importPackage(data: unknown, opts: { publish?: boolean } =
         .values({
           slug: pkg.package.slug,
           title: pkg.package.title,
+          type: pkg.package.type,
+          free: pkg.package.free,
           durationMin: pkg.package.durationMin,
           status: opts.publish ? "published" : "draft",
         })

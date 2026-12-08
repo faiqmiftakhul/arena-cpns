@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { isPassed, type Subtest } from "./skd";
+import { isPassed, rulesFor, type Subtest } from "./skd";
 
 const GRACE_MS = 5_000; // toleransi latensi jaringan saat menyimpan jawaban terakhir
 
@@ -13,12 +13,13 @@ export async function getPublishedPackage(slug: string) {
   return pkg ?? null;
 }
 
+/** Paket terbit; paket gratis ditampilkan lebih dulu. */
 export async function listPublishedPackages() {
   return db
     .select()
     .from(schema.packages)
     .where(eq(schema.packages.status, "published"))
-    .orderBy(asc(schema.packages.id));
+    .orderBy(sql`${schema.packages.free} desc`, asc(schema.packages.id));
 }
 
 export async function getActiveAttempt(userId: string, packageId?: number) {
@@ -45,6 +46,19 @@ export async function startAttempt(userId: string, packageId: number, durationMi
     .returning();
   // Bila dua tab menekan "Mulai" bersamaan, indeks unik mencegah sesi ganda.
   return created ?? (await getActiveAttempt(userId, packageId));
+}
+
+/** Sesi milik pengguna beserta paketnya (untuk memeriksa hak akses paket). */
+export async function getAttemptWithPackage(attemptId: string, userId: string) {
+  const attempt = await getAttemptForUser(attemptId, userId);
+  if (!attempt) return null;
+  const [pkg] = await db.select().from(schema.packages).where(eq(schema.packages.id, attempt.packageId));
+  return { attempt, pkg };
+}
+
+export async function getPackageBySlug(slug: string) {
+  const [pkg] = await db.select().from(schema.packages).where(eq(schema.packages.slug, slug));
+  return pkg ?? null;
 }
 
 export async function getAttemptForUser(attemptId: string, userId: string) {
@@ -166,6 +180,10 @@ export async function finalizeAttempt(attemptId: string, finalStatus: "submitted
       .where(eq(schema.attempts.id, attemptId))
       .for("update");
     if (!a || a.status !== "in_progress") return a;
+    const [pkg] = await tx
+      .select({ type: schema.packages.type })
+      .from(schema.packages)
+      .where(eq(schema.packages.id, a.packageId));
 
     const rows = await tx
       .select({
@@ -192,7 +210,7 @@ export async function finalizeAttempt(attemptId: string, finalStatus: "submitted
         scoreTiu: s.TIU,
         scoreTkp: s.TKP,
         total: s.TWK + s.TIU + s.TKP,
-        passed: isPassed(s),
+        passed: isPassed(s, rulesFor(pkg?.type ?? "SKD")),
       })
       .where(eq(schema.attempts.id, attemptId))
       .returning();

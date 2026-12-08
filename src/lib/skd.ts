@@ -4,7 +4,16 @@ export type Subtest = "TWK" | "TIU" | "TKP";
 
 export const SUBTESTS: Subtest[] = ["TWK", "TIU", "TKP"];
 
-export const SKD_RULES = {
+export type PackageType = "SKD" | "MINI";
+
+export type ExamRules = {
+  durationMin: number;
+  totalQuestions: number;
+  maxTotal: number;
+  subtests: Record<Subtest, { name: string; count: number; max: number; threshold: number }>;
+};
+
+export const SKD_RULES: ExamRules = {
   durationMin: 100,
   totalQuestions: 110,
   maxTotal: 550,
@@ -13,7 +22,33 @@ export const SKD_RULES = {
     TIU: { name: "Tes Intelegensia Umum", count: 35, max: 175, threshold: 80 },
     TKP: { name: "Tes Karakteristik Pribadi", count: 45, max: 225, threshold: 166 },
   },
-} as const;
+};
+
+/**
+ * Mini try out gratis: 10 soal per materi, waktu dan ambang batas diskalakan dari SKD.
+ * Ambang = proporsi ambang SKD × skor maks. mini, dibulatkan ke atas
+ * (TWK 65/150 → 22, TIU 80/175 → 23, TKP 166/225 → 37). Hanya perkiraan, bukan ketentuan resmi.
+ */
+export const MINI_RULES: ExamRules = {
+  durationMin: 30,
+  totalQuestions: 30,
+  maxTotal: 150,
+  subtests: {
+    TWK: { name: "Tes Wawasan Kebangsaan", count: 10, max: 50, threshold: 22 },
+    TIU: { name: "Tes Intelegensia Umum", count: 10, max: 50, threshold: 23 },
+    TKP: { name: "Tes Karakteristik Pribadi", count: 10, max: 50, threshold: 37 },
+  },
+};
+
+export function rulesFor(type: string): ExamRules {
+  return type === "MINI" ? MINI_RULES : SKD_RULES;
+}
+
+/** Nomor soal pertama tiap materi (TWK, TIU, TKP berurutan). */
+export function firstNumbers(rules: ExamRules): Record<Subtest, number> {
+  const { TWK, TIU } = rules.subtests;
+  return { TWK: 1, TIU: 1 + TWK.count, TKP: 1 + TWK.count + TIU.count };
+}
 
 export const SPECIAL_THRESHOLDS = [
   { label: "Lulusan cum laude dan diaspora", total: 311, tiu: 85 },
@@ -44,10 +79,6 @@ export const SUBTOPICS: Record<string, { subtest: Subtest; label: string; count:
   anti_radikalisme: { subtest: "TKP", label: "Anti radikalisme", count: 7 },
 };
 
-export function isPassed(s: { TWK: number; TIU: number; TKP: number }) {
-  return (
-    s.TWK >= SKD_RULES.subtests.TWK.threshold &&
-    s.TIU >= SKD_RULES.subtests.TIU.threshold &&
-    s.TKP >= SKD_RULES.subtests.TKP.threshold
-  );
+export function isPassed(s: { TWK: number; TIU: number; TKP: number }, rules: ExamRules = SKD_RULES) {
+  return SUBTESTS.every((st) => s[st] >= rules.subtests[st].threshold);
 }

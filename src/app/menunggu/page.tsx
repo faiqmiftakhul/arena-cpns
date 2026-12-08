@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/AuthButtons";
 import { Logo, SiteFooter } from "@/components/SiteHeader";
 import { accessState, requireLogin } from "@/lib/access";
+import { listPublishedPackages } from "@/lib/exam";
 import { getOrCreateInvoice, rupiah } from "@/lib/payment";
 import { getSettings } from "@/lib/settings";
 import { PaymentForm } from "./PaymentForm";
@@ -17,7 +19,8 @@ export default async function WaitingPage() {
   const state = accessState(user);
   if (state === "approved") redirect("/");
 
-  const settings = await getSettings();
+  const [settings, packages] = await Promise.all([getSettings(), listPublishedPackages()]);
+  const freePkg = state === "blocked" ? undefined : packages.find((p) => p.free);
   const invoice = state === "blocked" ? null : await getOrCreateInvoice(user);
   const deadline = invoice ? new Date(invoice.createdAt.getTime() + settings.paymentDeadlineHours * 3_600_000) : null;
   const wa = settings.adminWhatsapp.replace(/\D/g, "").replace(/^0/, "62");
@@ -50,6 +53,17 @@ export default async function WaitingPage() {
             </h1>
             {state === "expired" && user.accessExpiresAt && (
               <p className="mt-1 text-sm text-grey">Berakhir pada {fmtDate(user.accessExpiresAt)}. Lakukan pembayaran untuk memperpanjang.</p>
+            )}
+
+            {freePkg && (
+              <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-green/30 bg-greens p-4">
+                <p className="text-sm text-ink">
+                  <b>{freePkg.title}</b> bisa dikerjakan sekarang tanpa bayar, lengkap dengan skor dan pembahasan.
+                </p>
+                <Link href={`/paket/${freePkg.slug}`} className="btn-secondary">
+                  Coba gratis
+                </Link>
+              </section>
             )}
 
             {!invoice ? (

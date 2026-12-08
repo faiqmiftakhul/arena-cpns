@@ -34,7 +34,10 @@ export default async function QuestionsAdminPage() {
           <tbody className="tabular">
             {pkgs.map(({ p, questions, attempts }) => (
               <tr key={p.id} className="border-t border-line">
-                <td className="px-4 py-3 font-medium">{p.title}</td>
+                <td className="px-4 py-3 font-medium">
+                  {p.title}
+                  {p.free && <span className="chip ml-2 bg-greens text-green">Gratis</span>}
+                </td>
                 <td className="px-4 py-3 font-mono text-xs">{p.slug}</td>
                 <td className="px-4 py-3 text-right">{questions}</td>
                 <td className="px-4 py-3 text-right">{attempts}</td>
@@ -68,7 +71,8 @@ export default async function QuestionsAdminPage() {
         <h2 className="font-semibold">Impor paket dari JSON</h2>
         <p className="mt-1 mb-4 text-sm text-grey">
           Format mengikuti <code className="font-mono">content/FORMAT.md</code>. Sistem menolak paket yang tidak memenuhi
-          aturan SKD (30/35/45 soal, satu kunci TWK/TIU, bobot TKP 1–5). Paket yang sudah punya percobaan tidak bisa
+          aturan (SKD 30/35/45 soal, mini 10/10/10 soal, satu kunci TWK/TIU, bobot TKP 1–5). Paket bertipe MINI
+          otomatis gratis untuk semua akun yang tidak diblokir. Paket yang sudah punya percobaan tidak bisa
           ditimpa: gunakan slug baru. Gambar soal dibaca dari folder <code className="font-mono">content/&lt;slug&gt;/img</code>.
         </p>
         <ImportForm />

@@ -1,11 +1,14 @@
 // Gabungkan content/<slug>/{twk,tiu,tkp}.json menjadi content/<slug>/package.json dan validasi.
 // Pemakaian: npm run content:build -- skd-1 "SKD Paket 1"
+//           npm run content:build -- mini-1 "Mini Try Out Gratis" MINI   (paket mini selalu gratis)
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { validatePackage } from "../src/lib/content";
+import { rulesFor } from "../src/lib/skd";
 
 const slug = process.argv[2] ?? "skd-1";
 const title = process.argv[3] ?? "SKD Paket 1";
+const type = process.argv[4] === "MINI" ? "MINI" : "SKD";
 const dir = path.join(process.cwd(), "content", slug);
 
 const questions = ["twk.json", "tiu.json", "tkp.json"].flatMap((f) =>
@@ -13,7 +16,10 @@ const questions = ["twk.json", "tiu.json", "tkp.json"].flatMap((f) =>
 );
 questions.sort((a: { number: number }, b: { number: number }) => a.number - b.number);
 
-const data = { package: { slug, title, durationMin: 100 }, questions };
+const data = {
+  package: { slug, title, type, free: type === "MINI", durationMin: rulesFor(type).durationMin },
+  questions,
+};
 const v = validatePackage(data);
 if (!v.ok) {
   console.error("Validasi gagal:\n- " + v.errors.join("\n- "));

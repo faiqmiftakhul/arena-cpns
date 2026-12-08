@@ -5,7 +5,22 @@ Satu paket = satu folder di `content/<slug>/`, berisi:
 - `twk.json`, `tiu.json`, `tkp.json` — soal per materi (array JSON).
 - `img/` — gambar SVG untuk soal figural.
 
-Skrip `npm run content:build -- skd-1` menggabungkan ketiganya menjadi `content/skd-1/package.json`, memvalidasi, dan file itu yang diimpor lewat panel admin (atau `npm run db:seed`).
+Skrip `npm run content:build -- skd-1 "SKD Paket 1"` menggabungkan ketiganya menjadi `content/skd-1/package.json`, memvalidasi, dan file itu yang diimpor lewat panel admin (atau `npm run db:seed`).
+
+Folder `content/<slug>/` tidak masuk git karena berisi kunci jawaban. Kirim ke VPS lewat SSH (lihat README).
+
+## Mini try out gratis
+
+Paket bertipe `MINI` berisi 30 soal dalam 30 menit dan bisa dikerjakan semua akun yang tidak diblokir, termasuk yang belum membayar. Bangun dengan:
+
+```sh
+npm run content:build -- mini-1 "Mini Try Out Gratis" MINI
+```
+
+- Nomor: TWK 1–10, TIU 11–20, TKP 21–30.
+- Ambang batas diskalakan dari SKD: TWK 22, TIU 23, TKP 37 (skor maks. 50 per materi).
+- Sebaran sub-materi: TWK 2 per sub-materi; TIU 1 per sub-materi; TKP pelayanan publik 2, jejaring kerja 2, sosial budaya 1, adaptasi TIK 2, profesionalisme 2, anti radikalisme 1.
+- Soal mini harus berbeda dari soal paket berbayar, karena kunci dan pembahasannya terbuka gratis.
 
 ## Bentuk satu soal
 
