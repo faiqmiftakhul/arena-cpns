@@ -26,7 +26,7 @@ GOOGLE_CLIENT_SECRET=...
 ADMIN_EMAILS=email-anda@gmail.com
 ```
 
-Saat server mulai, migrasi database berjalan otomatis dan paket di `SEED_PACKAGES` (bawaan `skd-1,mini-1`) diimpor dari `content/` bila belum ada.
+Saat server mulai, migrasi database berjalan otomatis dan paket di `SEED_PACKAGES` (bawaan `skd-1,skd-2,mini-1`) diimpor dari `content/` bila belum ada.
 
 Perintah lain:
 
