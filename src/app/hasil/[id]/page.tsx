@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
-import { accessState, canAccessPackage, requireUsable } from "@/lib/access";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { accessState, canAccessPackage, isAdmin, requireUsable } from "@/lib/access";
 import { getAttemptForUser, getResult } from "@/lib/exam";
 import { rulesFor, SPECIAL_THRESHOLDS, SUBTESTS, SUBTOPICS } from "@/lib/skd";
 import { Review } from "./Review";
@@ -15,14 +17,20 @@ const fmtDate = (d: Date) =>
 export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
   const user = await requireUsable();
   const { id } = await params;
-  const data = await getResult(id, user.id);
+  const admin = isAdmin(user);
+  // Admin boleh membuka hasil milik pengguna mana pun (dari Admin → Pengguna).
+  const data = await getResult(id, admin ? null : user.id);
   if (!data) {
     const a = await getAttemptForUser(id, user.id);
     if (a?.status === "in_progress") redirect(`/ujian/${id}`);
     notFound();
   }
   const { attempt, pkg, questions } = data;
-  if (!canAccessPackage(user, pkg)) redirect("/menunggu");
+  const owner =
+    attempt.userId === user.id
+      ? null
+      : (await db.select().from(schema.users).where(eq(schema.users.id, attempt.userId)))[0];
+  if (!owner && !canAccessPackage(user, pkg)) redirect("/menunggu");
   const rules = rulesFor(pkg.type);
   const isMini = pkg.type === "MINI";
   const hasFullAccess = accessState(user) === "approved";
@@ -60,6 +68,16 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
     <>
       <SiteHeader user={user} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+        {owner && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-tint px-4 py-3 text-sm">
+            <span>
+              Tampilan admin: hasil milik <b>{owner.name}</b> ({owner.email})
+            </span>
+            <Link href={`/admin/pengguna/${owner.id}`} className="font-medium text-brand hover:underline">
+              ‹ Riwayat pengguna
+            </Link>
+          </div>
+        )}
         <p className="text-sm text-slate">
           {pkg.title} · {fmtDate(attempt.startedAt)}
           {durationMin !== null && ` · ${durationMin} menit`}
@@ -94,7 +112,7 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
           )}
         </section>
 
-        {isMini && !hasFullAccess && (
+        {isMini && !hasFullAccess && !owner && (
           <section className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-brand/30 bg-brand-tint p-5">
             <div className="max-w-xl">
               <h2 className="font-semibold text-brand">Siap mencoba SKD lengkap?</h2>
@@ -179,12 +197,20 @@ export default async function ResultPage({ params }: PageProps<"/hasil/[id]">) {
         )}
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link href={`/paket/${pkg.slug}`} className="btn-primary">
-            Kerjakan lagi
-          </Link>
-          <Link href="/riwayat" className="btn-secondary">
-            Riwayat
-          </Link>
+          {owner ? (
+            <Link href={`/admin/pengguna/${owner.id}`} className="btn-secondary">
+              Kembali ke riwayat pengguna
+            </Link>
+          ) : (
+            <>
+              <Link href={`/paket/${pkg.slug}`} className="btn-primary">
+                Kerjakan lagi
+              </Link>
+              <Link href="/riwayat" className="btn-secondary">
+                Riwayat
+              </Link>
+            </>
+          )}
         </div>
       </main>
       <SiteFooter />

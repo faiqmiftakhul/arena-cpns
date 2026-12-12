@@ -61,12 +61,17 @@ export async function getPackageBySlug(slug: string) {
   return pkg ?? null;
 }
 
-export async function getAttemptForUser(attemptId: string, userId: string) {
+/** userId null: tanpa pemeriksaan pemilik. Hanya untuk admin. */
+export async function getAttemptForUser(attemptId: string, userId: string | null) {
   if (!/^[0-9a-f-]{36}$/i.test(attemptId)) return null;
   const [a] = await db
     .select()
     .from(schema.attempts)
-    .where(and(eq(schema.attempts.id, attemptId), eq(schema.attempts.userId, userId)));
+    .where(
+      userId === null
+        ? eq(schema.attempts.id, attemptId)
+        : and(eq(schema.attempts.id, attemptId), eq(schema.attempts.userId, userId)),
+    );
   return a ?? null;
 }
 
@@ -242,7 +247,8 @@ export async function cancelActiveAttempts(userId: string) {
 }
 
 /** Data lengkap untuk halaman hasil, termasuk kunci dan pembahasan. Hanya untuk sesi selesai. */
-export async function getResult(attemptId: string, userId: string) {
+/** userId null: hasil milik siapa pun. Hanya untuk admin. */
+export async function getResult(attemptId: string, userId: string | null) {
   const attempt = await getAttemptForUser(attemptId, userId);
   if (!attempt || (attempt.status !== "submitted" && attempt.status !== "expired")) return null;
   const [pkg] = await db.select().from(schema.packages).where(eq(schema.packages.id, attempt.packageId));
@@ -304,6 +310,7 @@ export async function listAttempts(userId: string) {
       total: schema.attempts.total,
       passed: schema.attempts.passed,
       packageTitle: schema.packages.title,
+      packageType: schema.packages.type,
     })
     .from(schema.attempts)
     .innerJoin(schema.packages, eq(schema.attempts.packageId, schema.packages.id))

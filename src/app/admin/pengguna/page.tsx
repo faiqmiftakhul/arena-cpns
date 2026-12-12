@@ -6,18 +6,10 @@ import { accessState } from "@/lib/access";
 import { getSettings } from "@/lib/settings";
 import { removeAllowedEmail, setUserExpiry, toggleSignups, updateUsers } from "../actions";
 import { AddEmailsForm } from "../forms";
+import { fmtDate, STATUS_LABEL } from "./status";
 
 export const metadata: Metadata = { title: "Pengguna" };
 
-const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
-  approved: { text: "Disetujui", cls: "bg-greens text-green" },
-  pending: { text: "Menunggu", cls: "bg-diamati-bg text-diamati" },
-  blocked: { text: "Diblokir", cls: "bg-danger-bg text-danger" },
-  expired: { text: "Kedaluwarsa", cls: "bg-bg text-slate" },
-};
-
-const fmt = (d: Date | null) =>
-  d ? d.toLocaleDateString("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }) : "–";
 const toInput = (d: Date | null) => (d ? d.toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }) : "");
 
 export default async function UsersPage({ searchParams }: PageProps<"/admin/pengguna">) {
@@ -104,8 +96,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/peng
               {allowed.map((a) => (
                 <tr key={a.email} className="border-t border-line">
                   <td className="px-4 py-2.5">{a.email}</td>
-                  <td className="px-4 py-2.5">{a.accessExpiresAt ? fmt(a.accessExpiresAt) : "Tanpa batas"}</td>
-                  <td className="px-4 py-2.5">{fmt(a.createdAt)}</td>
+                  <td className="px-4 py-2.5">{a.accessExpiresAt ? fmtDate(a.accessExpiresAt) : "Tanpa batas"}</td>
+                  <td className="px-4 py-2.5">{fmtDate(a.createdAt)}</td>
                   <td className="px-4 py-2.5 text-right">
                     <form action={removeAllowedEmail}>
                       <input type="hidden" name="email" value={a.email} />
@@ -182,7 +174,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/peng
                             <img src={u.image} alt="" className="size-8 rounded-full" referrerPolicy="no-referrer" />
                           )}
                           <span>
-                            <b className="font-medium">{u.name}</b>
+                            <Link href={`/admin/pengguna/${u.id}`} className="font-medium hover:text-brand hover:underline">
+                              {u.name}
+                            </Link>
                             {isAdmin && <span className="chip ml-1 bg-brand-tint text-brand">admin</span>}
                             <span className="block text-xs text-slate">{u.email}</span>
                           </span>
@@ -204,8 +198,16 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/peng
                           </form>
                         )}
                       </td>
-                      <td className="tabular px-4 py-3 text-right">{attempts}</td>
-                      <td className="px-4 py-3">{fmt(u.lastLoginAt)}</td>
+                      <td className="tabular px-4 py-3 text-right">
+                        {attempts > 0 ? (
+                          <Link href={`/admin/pengguna/${u.id}`} className="text-brand hover:underline">
+                            {attempts}
+                          </Link>
+                        ) : (
+                          0
+                        )}
+                      </td>
+                      <td className="px-4 py-3">{fmtDate(u.lastLoginAt)}</td>
                       <td className="px-4 py-3">
                         {!isAdmin && (
                           <form action={updateUsers} className="flex gap-1">
