@@ -14,7 +14,7 @@ export async function startup() {
   await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   console.log("[startup] migrasi database selesai");
 
-  await seedPackagesFromContent((process.env.SEED_PACKAGES ?? "skd-1,skd-2,mini-1").split(",").filter(Boolean));
+  await seedPackagesFromContent((process.env.SEED_PACKAGES ?? "skd-1,skd-2,skd-3,mini-1").split(",").filter(Boolean));
 
   // Kumpulkan otomatis sesi yang lewat batas waktu, tiap menit.
   const g = globalThis as unknown as { __arenaJob?: NodeJS.Timeout };
